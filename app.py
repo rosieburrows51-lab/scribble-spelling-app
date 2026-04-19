@@ -10,7 +10,7 @@ st.set_page_config(page_title="Scribble Spelling Maker")
 st.title("🖍️ Scribble Spelling Generator")
 
 # 2. THE INPUT BOX
-user_input = st.text_input("Enter spelling words (comma separated):", "one, two, three")
+user_input = st.text_input("Enter 10 spelling words (comma separated):", "one, two, three")
 words = [w.strip() for w in user_input.split(",")]
 
 # 3. LOCATE THE EMBEDDED TEMPLATE
