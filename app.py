@@ -1,68 +1,57 @@
-import os
-import tkinter as tk
-from tkinter import simpledialog
+import streamlit as st
 from reportlab.pdfgen import canvas
 from reportlab.lib.pagesizes import letter, landscape
 from pypdf import PdfReader, PdfWriter
+import io
 
-def get_words():
-    root = tk.Tk()
-    root.withdraw()
-    user_input = simpledialog.askstring("Scribble Spelling", 
-        "Enter your spelling words (comma separated):")
-    return [w.strip() for w in user_input.split(",")] if user_input else []
+# THE WEB INTERFACE
+st.set_page_config(page_title="Scribble Spelling Maker")
+st.title("🖍️ Scribble Spelling Generator")
 
-def create_spelling_sheet():
-    desktop = os.path.expanduser("~/Desktop")
-    template_path = os.path.join(desktop, "numbered_template.pdf")
-    output_path = os.path.join(desktop, "Final_Spelling_Worksheet.pdf")
-    overlay_temp = os.path.join(desktop, "temp_overlay.pdf")
+# User inputs words on the webpage
+user_input = st.text_input("Enter spelling words (comma separated):", "one, two, three")
+words = [w.strip() for w in user_input.split(",")]
 
-    if not os.path.exists(template_path):
-        print("Error: Could not find 'numbered_template.pdf' on Desktop.")
-        return
+# User uploads the template
+template_file = st.file_uploader("Upload your 'numbered_template.pdf'", type="pdf")
 
-    words = get_words()
-    if not words: return
-
-    # 1. Map the Numbers to Coordinates
-    # We use these fixed coordinates to match the boxes in your Scribble Spelling template 
+if template_file and st.button("Generate PDF"):
+    # YOUR PERFECTED COORDINATES
     locations = [
-        (85, 487), (280, 505), (525, 495), (750, 490), # Top section
-        (80, 340), (440, 365), (560, 230),            # Mid section
-        (190, 305), (305, 105), (685, 210), (705, 205), # Lower section
-        (305, 85)                                      # Bottom section
+        (85, 487), (280, 505), (525, 495), (750, 490),
+        (80, 340), (440, 365), (560, 230),
+        (190, 305), (305, 105), (685, 210), (705, 205),
+        (305, 85)
     ]
 
-    # 2. Create the transparent overlay with words
-    c = canvas.Canvas(overlay_temp, pagesize=landscape(letter))
+    # CREATE THE OVERLAY
+    packet = io.BytesIO()
+    c = canvas.Canvas(packet, pagesize=landscape(letter))
     c.setFont("Helvetica-Bold", 14)
     
-    # This loop matches 1 word to 1 coordinate 
     for i in range(min(len(words), len(locations))):
         x, y = locations[i]
-        word = words[i]
-        # Draw the word. Note: This will sit on top of your white boxes.
-        c.drawString(x, y, word)
+        c.drawString(x, y, words[i])
     c.save()
 
-    # 3. Merge the words onto your template
-    reader = PdfReader(template_path)
+    # MERGE THE TEMPLATE AND WORDS
+    packet.seek(0)
+    overlay_pdf = PdfReader(packet)
+    template_pdf = PdfReader(template_file)
     writer = PdfWriter()
-    page = reader.pages[0]
-    
-    overlay_reader = PdfReader(overlay_temp)
-    overlay_page = overlay_reader.pages[0]
-    
-    page.merge_page(overlay_page)
+
+    page = template_pdf.pages[0]
+    page.merge_page(overlay_pdf.pages[0])
     writer.add_page(page)
+
+    # PREPARE DOWNLOAD
+    output_stream = io.BytesIO()
+    writer.write(output_stream)
     
-    with open(output_path, "wb") as f:
-        writer.write(f)
-
-    # Clean up and open
-    if os.path.exists(overlay_temp): os.remove(overlay_temp)
-    os.system(f"open '{output_path}'")
-
-if __name__ == "__main__":
-    create_spelling_sheet()
+    st.success("Worksheet Created!")
+    st.download_button(
+        label="📥 Download Worksheet",
+        data=output_stream.getvalue(),
+        file_name="Scribble_Spelling_Practice.pdf",
+        mime="application/pdf"
+    )
